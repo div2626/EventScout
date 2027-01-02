@@ -9,7 +9,7 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone,timedelta
 from difflib import SequenceMatcher
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -447,6 +447,7 @@ def save(c, source, url, event, cancelled):
 # RSS AND ATOM FEED LINKS
 # --------------------------------
 
+
 def feed_links(xml_text, base_url):
     root = ET.fromstring(xml_text)
     links = []
@@ -476,13 +477,89 @@ def feed_links(xml_text, base_url):
     for link in links:
         parsed = urlparse(link)
 
-        if (
-            parsed.scheme == "https"
-            and parsed.hostname in ("fossunited.org", "www.fossunited.org")
-        ):
+        if parsed.scheme in ("http", "https") and parsed.hostname:
             allowed.append(link)
 
     return list(dict.fromkeys(allowed))
+
+def parse_atom_events(xml_text):
+    root = ET.fromstring(xml_text)
+    events = []
+
+    for entry in root.iter():
+        if entry.tag.split("}")[-1].lower() != "entry":
+            continue
+
+        title = ""
+        url = ""
+        organizer = "Unknown"
+        category = "General"
+        content = ""
+
+        for child in entry:
+            tag = child.tag.split("}")[-1].lower()
+
+            if tag == "title":
+                title = child.text or ""
+
+            elif tag == "link" and child.attrib.get("rel") == "alternate":
+                url = child.attrib.get("href", "")
+
+            elif tag == "author":
+                name = child.find("{*}name")
+                if name is not None:
+                    organizer = name.text or "Unknown"
+
+            elif tag == "category":
+                category = child.attrib.get("term", "General")
+
+            elif tag == "content":
+                content = child.text or ""
+
+        soup = BeautifulSoup(content, "html.parser")
+        details = soup.get_text(" ", strip=True)
+
+        def get_value(label, next_label):
+            match = re.search(
+                rf"{label}:\s*(.*?)\s*(?={next_label}:|$)",
+                details,
+                re.IGNORECASE
+            )
+            return match.group(1).strip() if match else ""
+
+        start = get_value("Start", "End")
+        end = get_value("End", "Must Attend")
+        location = get_value("Location", "Start")
+
+        def convert_date(value):
+            if not value:
+                return ""
+            try:
+                return datetime.strptime(
+                    value, "%d %B %Y, %I:%M %p"
+                ).replace(tzinfo=timezone(timedelta(hours=5, minutes=30))).isoformat()
+            except ValueError:
+                return ""
+
+        event = {
+            "title": title.strip(),
+            "organizer": organizer,
+            "start_at": convert_date(start),
+            "end_at": convert_date(end),
+            "timezone": "+05:30",
+            "city": location,
+            "mode": "online" if location.lower() == "online" else "offline",
+            "venue": location,
+            "registration_due": "",
+            "registration_url": url,
+            "category": category
+        }
+
+        if event["title"] and event["start_at"]:
+            events.append((url, event, False))
+
+    return events
+
 
 
 def run(config="sources.json"):
@@ -512,33 +589,15 @@ def run(config="sources.json"):
                 # RSS / ATOM support
                 elif source_type in ("rss", "atom"):
                     feed = fetch(source["url"])
-                    links = feed_links(feed, source["url"])
+                    found = list(parse_atom_events(feed))
+                    ok = bool(found)
 
-                    if not links:
-                        ok = False
-                        logging.warning(
-                            "%s: no event links found",
-                            source_id
-                        )
-
-                    for url in links:
+                    for url, event, cancelled in found:
                         try:
-                            html = fetch(url)
-                            event, cancelled = parse(html, url)
-
                             with c:
-                                save(
-                                    c,
-                                    source_id,
-                                    url,
-                                    event,
-                                    cancelled
-                                )
+                                save(c, source_id, url, event, cancelled)
 
-                            logging.info(
-                                "Processed: %s",
-                                event["title"]
-                            )
+                            logging.info("Processed: %s", event["title"])
 
                         except Exception as ex:
                             ok = False
