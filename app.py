@@ -28,6 +28,25 @@ main{flex:1;min-width:0;padding:20px}h1{margin:0 0 12px}h2{font-size:1.05rem;mar
 .num{font-size:2rem;font-weight:700}.bar{height:10px;background:#3567e0;border-radius:5px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line)}
 input,select,button{font:inherit;padding:7px;margin:0 4px 8px 0}
+a{
+    color:#14213d;
+    font-weight:600;
+    text-decoration:none;
+}
+a:hover{
+    color:#3567e0;
+    text-decoration:underline;
+}
+button{
+    background:#14213d;
+    color:white;
+    border:0;
+    border-radius:6px;
+    cursor:pointer;
+}
+button:hover{
+    background:#3567e0;
+}
 @media(max-width:600px){body{display:block}nav a{display:inline-block;margin-right:12px}nav{width:auto}}
 </style></head><body><nav><h2>EventScout</h2><a href="/">Home</a><a href="#top">Overview</a><a href="#events">Events</a><a href="#changes">Changes</a></nav><main id="top"><h1>Dashboard</h1>
 <form method=post action=/refresh><button>Refresh events</button></form>
