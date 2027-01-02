@@ -61,8 +61,16 @@ button:hover{
 <label>Register by <input type=date name=due value="{{a.due}}"></label><button>Filter</button></form>
 <div class=scroll><table><tr><th>Date<th>Event<th>City<th>Mode<th>Status<th>Timezone<th>Register by<th>Source<th>Links</tr>
 {% for e in events %}<tr><td>{{e.start_at[:16]|replace('T',' ')}}<td>{{e.title}}<br><small>{{e.organizer}}</small><td>{{e.city}}<td>{{e.mode}}<td>{{e.status}}{% if e.clash %}<br><small>Same-day clash</small>{% endif %}<td>{{e.timezone}}<td>{{e.registration_due[:10]}}<td>{{e.source_id}}
-<td>{% if e.registration_url %}<a href="{{e.registration_url}}">Register</a> {% endif %}<a href="/ics/{{e.event_id}}">Calendar</a></tr>
-{% else %}<tr><td colspan=9>No events. Press Refresh events or clear filters.</tr>{% endfor %}</table></div></div>
+<td>{% if e.registration_url %}<a href="{{e.registration_url}}">Register</a>{% endif %}</tr>
+{% else %}<tr><td colspan=9>No events. Press Refresh events or clear filters.</tr>{% endfor %}</table></div></div><div class="card" id="calendar">
+<h2>Event Calendar</h2>
+{% for day, items in events|groupby('start_at') %}
+<p><b>{{day[:10]}}</b></p>
+{% for e in items %}
+<p>📅 {{e.title}}</p>
+{% endfor %}
+{% endfor %}
+</div>
 <div class=card id=changes><h2>Recent changes</h2>{% for c in changes %}<p><b>{{c.change_type}}</b>: {{c.detail}} <small>{{c.at}}</small></p>{% endfor %}</div></main></body></html>"""
 
 @app.get("/")
